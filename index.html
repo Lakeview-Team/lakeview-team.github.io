@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Lakeview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0B2E4F">
+<link rel="icon" type="image/png" href="icon.png"><link rel="apple-touch-icon" href="logo.png"><link rel="manifest" href="app.json">
+<style>
+html,body{height:100%;margin:0}body{background:linear-gradient(rgba(11,46,79,.38),rgba(11,46,79,.62)),url(back.webp) center/cover #0B2E4F;color:#fff;font:16px system-ui,-apple-system,sans-serif}
+main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;box-sizing:border-box;text-align:center}
+img{width:240px;margin-bottom:14px}p{margin:0;min-height:22px;text-shadow:0 1px 6px rgba(11,46,79,.8)}form{display:flex;flex-direction:column;gap:12px;width:min(320px,100%)}form[hidden]{display:none}
+input,button{width:100%;height:50px;border:0;border-radius:12px;padding:0 14px;font:16px system-ui,-apple-system,sans-serif;box-sizing:border-box}input{background:#fff;color:#0B2E4F;-webkit-text-fill-color:#0B2E4F;color-scheme:light}input::placeholder{color:#5B6B7B;-webkit-text-fill-color:#5B6B7B;opacity:1}
+button{background:#8FD3F2;color:#0B2E4F;font-weight:700;cursor:pointer}button:disabled{opacity:.6}input:focus-visible,button:focus-visible{outline:3px solid #1F6FB2}
+</style></head><body><main><img src="name.png" alt="The Lakeview Development"><p role="status" id="t">Opening…</p>
+<form id="f" hidden><input name="email" type="email" autocomplete="username" placeholder="Email" aria-label="Email"><input name="pass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"><button>Sign in</button></form></main>
+<script>
+// The app itself stays in Google. This page only asks for the email and password, then opens it.
+(function () {
+  var LINK = 'https://script.google.com/macros/s/AKfycbwxbWsiArroOV4hb-3fnFJG52bcqa8qQeQe_jaEqmtacU_u7nHSGkWz6PNCFRyXbuHUIw/exec';
+  var t = document.getElementById('t'), f = document.getElementById('f'), b = f.querySelector('button'), me = null;
+  try { me = JSON.parse(localStorage.getItem('lvUser') || 'null'); } catch (e) {}
+  function post(text) { return fetch(LINK, { method: 'POST', body: text }).then(function (r) { if (!r.ok) throw new Error('no answer'); return r.text(); }); }
+  // The app talks to Google through this, the same way as inside the long link.
+  var back = null;
+  function run(ok, no) { return { withSuccessHandler: function (g) { return run(g, no); }, withFailureHandler: function (g) { return run(ok, g); }, api: function (s) { post(s).then(function (x) { JSON.parse(x); return x; }).then(ok, no || function () {}); } }; }
+  window.google = { script: { run: run(function () {}, null), history: { push: function (s) { history.pushState(s, ''); }, setChangeHandler: function (g) { back = g; } } } };
+  function ask(note) { t.textContent = note; f.hidden = false; b.disabled = false; if (innerWidth > 800) f.elements.email.focus(); }
+  function open() {
+    b.disabled = true; t.textContent = f.hidden ? 'Opening…' : 'Signing in…';
+    post(JSON.stringify({ email: me.email, pass: me.pass, fn: 'page', args: '[]', web: 1 })).then(function (s) {
+      var r = JSON.parse(s);
+      if (r.badCode) { try { localStorage.removeItem('lvUser'); } catch (e) {} return ask(r.error); }
+      if (r.error || !r.value) return ask(r.error || 'Please try again.');
+      if (r.value.indexOf('window.lvShim=') >= 0) return ask('Please install code 18 first.');
+      try { localStorage.setItem('lvUser', JSON.stringify(me)); } catch (e) {}
+      var head = document.head.innerHTML.replace(/<style>[\s\S]*<\/style>/, '').replace(/<meta charset[^>]*>/, ''), g = window.google, page = r.value.replace('<head>', function () { return '<head>' + head; });
+      document.open(); window.google = g; document.write(page); document.close();
+      window.addEventListener('popstate', function (e) { if (back) back({ state: e.state }); });
+    }).catch(function () { ask('Check your internet and try again.'); });
+  }
+  f.onsubmit = function (e) { e.preventDefault(); me = { email: f.elements.email.value.trim(), pass: f.elements.pass.value.trim() }; if (me.email && me.pass) open(); };
+  if (me && me.email && me.pass) open(); else ask('Sign in with your email and password');
+})();
+</script></body></html>
